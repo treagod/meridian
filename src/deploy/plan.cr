@@ -23,9 +23,13 @@ module Meridian
       port : String?,
       network : String?,
       volumes : Array(String),
+      cmd : String?,
+      clear_env_names : Array(String),
+      env_secrets : Array(String),
       secrets : Array(String),
       depends_on : String?,
-      readiness : String
+      readiness : Config::AccessoryReadinessConfig?,
+      readiness_error : String?
 
     record AssetsPlan,
       host : String,
@@ -37,7 +41,7 @@ module Meridian
     record HooksPlan,
       pre_deploy : String?,
       post_deploy : String?,
-      remote : Array({String, Array(String)}) do
+      remote : Array({String, Array(Config::RemoteHookConfig)}) do
       def empty? : Bool
         pre_deploy.nil? && post_deploy.nil? && remote.empty?
       end
@@ -50,8 +54,11 @@ module Meridian
       getter transfer_mode : Config::TransferMode?
       getter registry : Config::RegistryConfig?
       getter boot : Config::BootConfig
-      getter ssh_user : String
+      getter ssh : Config::SSHConfig
+      getter proxy : Config::ProxyConfig
       getter roles : Array(RolePlan)
+      getter volumes : Array(String)
+      getter ports : Array(String)
       getter clear_env : Hash(String, String)
       getter secrets : Array(String)
       getter hooks : HooksPlan
@@ -66,8 +73,11 @@ module Meridian
         @transfer_mode : Config::TransferMode?,
         @registry : Config::RegistryConfig?,
         @boot : Config::BootConfig,
-        @ssh_user : String,
+        @ssh : Config::SSHConfig,
+        @proxy : Config::ProxyConfig,
         @roles : Array(RolePlan),
+        @volumes : Array(String),
+        @ports : Array(String),
         @clear_env : Hash(String, String),
         @secrets : Array(String),
         @hooks : HooksPlan,
@@ -85,8 +95,11 @@ module Meridian
           transfer_mode: config.transfer.try(&.mode),
           registry: config.registry,
           boot: config.boot,
-          ssh_user: config.ssh.user,
+          ssh: config.ssh,
+          proxy: config.resolved_proxy,
           roles: build_roles(config),
+          volumes: config.volumes,
+          ports: config.ports,
           clear_env: config.env.try(&.clear) || {} of String => String,
           secrets: build_secrets(config),
           hooks: build_hooks(config),
@@ -121,9 +134,9 @@ module Meridian
 
       private def self.build_hooks(config : Config::DeployConfig) : HooksPlan
         hooks = config.hooks
-        return HooksPlan.new(nil, nil, [] of {String, Array(String)}) unless hooks
+        return HooksPlan.new(nil, nil, [] of {String, Array(Config::RemoteHookConfig)}) unless hooks
 
-        remote_phases = [] of {String, Array(String)}
+        remote_phases = [] of {String, Array(Config::RemoteHookConfig)}
         if remote = hooks.remote
           {
             "before_transfer" => remote.before_transfer,
@@ -136,7 +149,7 @@ module Meridian
             "after_deploy"    => remote.after_deploy,
           }.each do |phase, entries|
             next if entries.empty?
-            remote_phases << {phase, entries.map(&.command)}
+            remote_phases << {phase, entries}
           end
         end
 
@@ -176,6 +189,7 @@ module Meridian
         return [] of AccessoryPlan unless accessories
 
         accessories.map do |name, accessory|
+          readiness = resolve_readiness(name, accessory)
           AccessoryPlan.new(
             name: name,
             image: accessory.image,
@@ -183,17 +197,21 @@ module Meridian
             port: accessory.port,
             network: accessory.network_name,
             volumes: accessory.volumes,
-            secrets: accessory.env.try(&.secret) || [] of String,
+            cmd: accessory.cmd,
+            clear_env_names: accessory.env.try(&.clear.keys) || [] of String,
+            env_secrets: accessory.env.try(&.secret) || [] of String,
+            secrets: accessory.secrets,
             depends_on: accessory.depends_on,
-            readiness: readiness_summary(name, accessory),
+            readiness: readiness.as?(Config::AccessoryReadinessConfig),
+            readiness_error: readiness.as?(String),
           )
         end
       end
 
-      private def self.readiness_summary(name : String, accessory : Config::AccessoryConfig) : String
-        accessory.effective_ready(name).summary
+      private def self.resolve_readiness(name : String, accessory : Config::AccessoryConfig) : Config::AccessoryReadinessConfig | String
+        accessory.effective_ready(name)
       rescue ex : Config::ValidationError
-        "UNRESOLVED: #{ex.message}"
+        ex.message || "accessory '#{name}' readiness could not be resolved"
       end
     end
   end

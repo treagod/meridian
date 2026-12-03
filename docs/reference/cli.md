@@ -620,5 +620,31 @@ meridian plan --config config/production.yml
 It loads the same strict schema as `deploy`, so a config error shows up here first.
 The header includes the effective strategy: `blue_green`, `recreate`, or
 `restart_in_place`. Each managed role shows its effective `stop_timeout`,
-including the default. Every field in [`deploy.yml`](/reference/deploy-yml) affects
-the output.
+including the default, and the top-level `volumes` and `ports` it mounts and publishes.
+
+Every key in [`deploy.yml`](/reference/deploy-yml) appears in the output, except
+`build`: it is reserved, and the loader rejects every config that sets it. Keys whose
+label differs from the config key:
+
+| Output | Config |
+| --- | --- |
+| `ssh user:`, `ssh:` | `ssh` |
+| `login:` | `registry.username` and `registry.password` (the environment variable names) |
+| `caddy:` | top-level `proxy` |
+| `health:`, and `health=` on the `proxy:` line | `servers.<role>.proxy.healthcheck` |
+| `volumes:` and `ports:` under a managed role | top-level `volumes` and `ports`; unmanaged roles do not use them, so without managed roles they follow the role list |
+| `cmd: (set)` and `env.clear:` under an accessory | the accessory's `cmd` and `env.clear`; the command and the variable values are not printed |
+| `roles:` under a remote hook | that hook's `roles`; `all roles` when unset |
+| `readiness:` and `probe:` under an accessory | the resolved `ready` probe and its `timeout`, `interval` and `retries` |
+| `env:`, with `clear:` and `secrets:` | top-level `env.clear` and `env.secret` |
+| `secrets:` under an accessory | `accessories.<name>.secrets`, mounted as files unless an entry sets another `type=` |
+| `env.secret:` under an accessory | `accessories.<name>.env.secret`, set as environment variables |
+
+Top-level `env.clear` values, role commands, and hook commands are printed as written,
+so keep credentials out of them. An accessory's command and `env.clear` values are not
+printed, because they often carry credentials.
+
+If an accessory's readiness cannot be inferred, `plan` still prints everything, with
+`readiness:  UNRESOLVED: ...` on that accessory. It then repeats the message on stderr
+and exits 1. The accessory cannot be started until it declares
+[`ready:`](/reference/deploy-yml#accessory-readiness).

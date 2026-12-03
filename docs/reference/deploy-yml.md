@@ -428,14 +428,14 @@ as a Postgres environment variable. See the
 
 | Key | Type | Required / default | Example | Rules |
 | --- | --- | --- | --- | --- |
-| `image` | `String` | Optional in YAML, required at runtime | `docker.io/library/postgres:18-alpine` | Missing image fails when readiness inference or generation needs it. |
+| `image` | `String` | Optional in YAML, required at runtime | `docker.io/library/postgres:18-alpine` | Missing image fails when readiness inference or generation needs it; without `ready:`, `meridian plan` exits 1. |
 | `host` | `String` | Optional in schema | `prod-01.example.com` | Accessory commands need a target host; declare it explicitly. |
 | `port` | `String` | Optional | `"5432:5432"` | Used as published port and for default readiness inference. |
 | `volumes` | `Array(String)` | Optional, default `[]` | `["pgdata:/var/lib/postgresql"]` | Accessory `Volume=` entries. |
 | `env` | `EnvConfig` | Optional | `clear: { POSTGRES_USER: app }` | Same shape as top-level `env`; official images can consume file-mounted secrets through variables such as `POSTGRES_PASSWORD_FILE`. |
 | `cmd` | `String` | Optional | `postgres -c max_connections=200` | Container command for the accessory. |
 | `network` | `String` | Optional | `postgres` | Podman network the accessory joins. The app automatically joins it too. The older `<name>.network` form still works and means the same network. |
-| `secrets` | `Array(String)` | Optional, default `[]` | `[MY_APP_POSTGRES_PASSWORD]` | Extra Podman secrets for the accessory. |
+| `secrets` | `Array(String)` | Optional, default `[]` | `[MY_APP_POSTGRES_PASSWORD]` | Extra Podman secrets for the accessory, mounted as files under `/run/secrets` unless the entry sets another `type=`. `meridian plan` lists them as `secrets:`, apart from `env.secret:`. |
 | `depends_on` | `String` | Optional | `postgres` | Adds systemd ordering between accessories. |
 | `ready` | `AccessoryReadinessConfig` | Optional | See below | Explicit readiness probe; otherwise Meridian tries to infer one. |
 
@@ -466,7 +466,7 @@ If `ready:` is omitted, Meridian infers defaults for common images:
 | `postgres` | `cmd: ["pg_isready", "-q"]` |
 | `redis`, `valkey`, `dragonfly`, `keydb` | `tcp: 6379` |
 | `mysql`, `mariadb` | `cmd: ["mysqladmin", "ping", "--silent"]` |
-| anything else | `tcp` on the first declared `port`; if no port exists, validation asks for explicit `ready:`. |
+| anything else | `tcp` on the container port of `port`, when the part after the last colon is a plain number; otherwise (no port, or a suffix such as `/tcp`) readiness is unresolved: `meridian plan` prints the full plan, then exits 1 with a message asking for an explicit `ready:`. |
 
 The generated app Quadlet gains `Wants=` and `After=` for every accessory it
 depends on. Accessories are not auto-started; run `meridian accessory start
@@ -669,7 +669,7 @@ Each remote hook entry has:
 | Key | Type | Required / default | Example | Rules |
 | --- | --- | --- | --- | --- |
 | `command` | `String` | Required | `bin/manage migrate` | Command executed remotely. |
-| `roles` | `Array(String)` | Optional | `[web]` | Limits the hook to selected roles. |
+| `roles` | `Array(String)` | Optional | `[web]` | Limits the hook to selected roles; unset means all roles. |
 
 ## `files`
 
