@@ -207,8 +207,13 @@ role, pass `--role ROLE`.
 
 This does not create a second proxy. It uploads or refreshes the shared
 `meridian-proxy.network`, the service's private `my-blog.network`, and
-`meridian-caddy.container` plus its root Caddyfile, starts the service network, ensures the proxy is
-running, and lets this service register routes during deploy.
+`meridian-caddy.container` plus its root Caddyfile, starts the service network, restarts the proxy,
+and lets this service register routes during deploy.
+
+The restart makes `my-app` unreachable for a few seconds and closes its open
+connections. Setup therefore lists the registered services and asks first; answering
+no changes nothing, but `deploy` fails until setup has run. Run it in a quiet moment.
+Pass `--force` only if you accept the interruption, for example in a script.
 
 ## Start Accessories
 

@@ -93,7 +93,8 @@ on `:3000` and responds to `/up`.
 ## Commands
 
 Run these from each project directory in turn. The second `meridian setup` does not
-create a second proxy — it registers `my-blog`'s network against the shared one.
+create a second proxy — it registers `my-blog`'s network against the shared one. It
+asks first, because it restarts the shared Caddy and briefly interrupts `my-app`.
 
 ```bash
 podman build -t ghcr.io/example/my-app:latest .

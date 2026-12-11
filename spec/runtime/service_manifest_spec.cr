@@ -359,6 +359,46 @@ describe Meridian::Runtime::ServiceManifest do
       command.should contain(".local/state/meridian/services")
       command.should contain("-name manifest.json")
     end
+
+    it "fails on an unreadable or empty manifest only when strict" do
+      services = ".local/state/meridian/services"
+      # A directory named manifest.json cannot be read even by root, which runs CI.
+      {"unreadable" => ->(path : String) { Dir.mkdir_p(path) },
+       "empty"      => ->(path : String) { File.write(path, "") }}.each do |name, break_manifest|
+        with_tempdir do |home|
+          readable = File.join(home, services, "readable", "manifest.json")
+          Dir.mkdir_p(File.dirname(readable))
+          File.write(readable, %({"service":"readable"}))
+          broken = File.join(home, services, name, "manifest.json")
+          Dir.mkdir_p(File.dirname(broken))
+          break_manifest.call(broken)
+
+          {false => true, true => false}.each do |strict, success|
+            command = Meridian::Runtime::ServiceManifest.list_command(strict)
+            output = IO::Memory.new
+            status = Process.run(command[0], command[1..], chdir: home, output: output, error: Process::Redirect::Close)
+            status.success?.should eq(success), "#{name}, strict=#{strict}"
+            output.to_s.lines.reject(&.blank?).should eq([%({"service":"readable"})])
+          end
+        end
+      end
+    end
+
+    it "fails when strict and the services path is not a directory" do
+      with_tempdir do |home|
+        Dir.mkdir_p(File.join(home, ".local/state/meridian"))
+        File.write(File.join(home, ".local/state/meridian/services"), "")
+
+        {false => true, true => false}.each do |strict, success|
+          command = Meridian::Runtime::ServiceManifest.list_command(strict)
+          Process.run(command[0], command[1..], chdir: home, error: Process::Redirect::Close).success?.should eq(success)
+        end
+        with_tempdir do |empty_home|
+          command = Meridian::Runtime::ServiceManifest.list_command(true)
+          Process.run(command[0], command[1..], chdir: empty_home).success?.should be_true
+        end
+      end
+    end
   end
 
   describe ".parse_all" do

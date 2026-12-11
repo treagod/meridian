@@ -261,9 +261,15 @@ module Meridian
 
       # Every other Meridian service registered on this host. The host-scoped
       # manifests are the only record of who else depends on a shared resource.
-      protected def other_service_manifests(host : String) : Array(Runtime::ServiceManifest)
-        result = run_ssh(host, Runtime::ServiceManifest.list_command)
-        return EMPTY_MANIFESTS unless result.exit_code.zero?
+      #
+      # With `strict`, a failed listing raises instead of counting as empty.
+      protected def other_service_manifests(host : String, strict : Bool = false) : Array(Runtime::ServiceManifest)
+        command = Runtime::ServiceManifest.list_command(strict)
+        result = run_ssh(host, command)
+        unless result.exit_code.zero?
+          raise ssh_command_failed(host, command, result) if strict
+          return EMPTY_MANIFESTS
+        end
 
         Runtime::ServiceManifest.parse_all(result.stdout).reject { |manifest| manifest.service == @config.service }
       rescue ex : JSON::ParseException
@@ -286,6 +292,7 @@ module Meridian
       # blocking forever.
       protected def confirm?(question : String) : Bool
         @output.print "#{question} [y/N] "
+        @output.flush
         answer = @input.gets
         return false unless answer
 

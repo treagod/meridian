@@ -34,7 +34,7 @@ meridian deploy --config path/to/environment.yml   # repeat for each service
 meridian check --config path/to/environment.yml    # repeat for each service
 ```
 
-Setup validates the configuration before stopping Caddy. A successful validation
+Setup asks before it restarts Caddy; unattended runs need `--force`. It validates the configuration before stopping Caddy. A successful validation
 does not prove that legacy HTTP fragments use the correct activated socket.
 
 ## Socket layout

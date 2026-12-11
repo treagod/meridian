@@ -170,13 +170,20 @@ module Meridian
       # Remote command listing every Meridian service manifest on a host, one
       # JSON document per line. Shared by check, proxy removal, and the
       # accessory lifecycle so they all read the same host-scoped state.
-      def self.list_command : Array(String)
+      #
+      # By default an unreadable manifest is skipped and the listing still
+      # succeeds. With `strict` an unreadable or empty manifest, or a services
+      # path that is not a directory, prints what it can and exits non-zero.
+      def self.list_command(strict : Bool = false) : Array(String)
         dir = Process.quote_posix(Paths::SERVICES_DIRECTORY)
-        [
-          "sh", "-lc",
-          "if test -d #{dir}; then find #{dir} -mindepth 2 -maxdepth 2 -name manifest.json " \
-          "-exec cat {} \\; -exec printf '\\n' \\;; fi",
-        ]
+        unless strict
+          return ["sh", "-lc", "if test -d #{dir}; then find #{dir} -mindepth 2 -maxdepth 2 -name manifest.json " \
+                               "-exec cat {} \\; -exec printf '\\n' \\;; fi"]
+        end
+
+        read = "s=0; for f do if test -s \"$f\" && cat -- \"$f\"; then echo; else echo \"unreadable or empty: $f\" >&2; s=1; fi; done; exit $s"
+        ["sh", "-lc", "if test -d #{dir}; then find #{dir} -mindepth 2 -maxdepth 2 -name manifest.json " \
+                      "-exec sh -c '#{read}' sh {} +; elif test -e #{dir}; then echo \"not a directory: \"#{dir} >&2; exit 1; fi"]
       end
 
       def self.parse_all(output : String) : Array(ServiceManifest)

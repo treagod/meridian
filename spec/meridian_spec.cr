@@ -222,7 +222,11 @@ describe "Meridian::CLI" do
         config_path = File.join(path, "deploy.yml")
         File.write(config_path, FULL_CONFIG)
 
-        result = run_cli(["setup", "--config", config_path], proxy_manager_factory: proxy_manager_factory)
+        result = run_cli(
+          ["setup", "--force", "--config", config_path],
+          ssh_executor: Meridian::SSH::Executor.new(runner: FakeSSHRunner.new),
+          proxy_manager_factory: proxy_manager_factory
+        )
 
         result.exit_code.should eq(0)
         captured_service.should eq("myapp")
@@ -244,7 +248,11 @@ describe "Meridian::CLI" do
         config_path = File.join(path, "deploy.yml")
         File.write(config_path, FULL_CONFIG)
 
-        result = run_cli(["setup", "--config", config_path], proxy_manager_factory: proxy_manager_factory)
+        result = run_cli(
+          ["setup", "--force", "--config", config_path],
+          ssh_executor: Meridian::SSH::Executor.new(runner: FakeSSHRunner.new),
+          proxy_manager_factory: proxy_manager_factory
+        )
 
         result.exit_code.should eq(1)
         result.output.should contain("proxy start failed")
@@ -310,6 +318,7 @@ describe "Meridian::CLI" do
       result.exit_code.should eq(0)
       result.output.should contain("Usage: meridian setup [options]")
       result.output.should contain("--config PATH")
+      result.output.should contain("--force")
     end
 
     it "runs the status subcommand with the loaded config" do

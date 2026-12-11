@@ -197,7 +197,8 @@ meridian setup
 This creates the `my-app` service network on every role host — and on any accessory
 host that shares it — creates the shared `meridian-proxy` network, and installs and
 starts or refreshes Caddy on your web hosts. Run it once per service; it takes no `--role` or
-`--host`, and it is safe to re-run.
+`--host`. Re-running it keeps routes and data, but restarts Caddy, so on a host that
+already runs Caddy it asks first; pass `--force` in scripts.
 
 ### Start Accessories
 

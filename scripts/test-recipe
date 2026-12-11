@@ -511,7 +511,7 @@ fi
 log_step "Verifying setup preserves the active route"
 run_logged setup-repeat \
   env PATH="$WRAPPER_DIR:$PATH" \
-  "$MERIDIAN_BIN" setup --config "$APP_DIR/.meridian/deploy.yml"
+  "$MERIDIAN_BIN" setup --force --config "$APP_DIR/.meridian/deploy.yml"
 app_curl / --fail --silent --show-error | grep -q "Meridian recipe E2E"
 
 if [[ -n "$ASSET_HREF_PATTERN" ]]; then

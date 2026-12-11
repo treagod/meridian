@@ -90,22 +90,48 @@ if low ports stay blocked afterwards.
 ## `setup` {#setup}
 
 Installs or refreshes the shared host-level proxy and the networks it needs. Run it
-once per service, before the first deploy; it is safe to re-run.
+once per service, before the first deploy. Re-running it keeps existing routes and
+data, but restarts Caddy.
 
-Re-running setup briefly interrupts every service sharing Caddy. Existing hosts
-need the [socket activation upgrade](/guide/proxy-socket-upgrade).
+On a host that already runs Caddy, setup briefly interrupts every service sharing
+it, including when you add a new service. Existing hosts need the
+[socket activation upgrade](/guide/proxy-socket-upgrade).
 
 ```bash
 meridian setup
+meridian setup --force
 meridian setup --config config/production.yml
 ```
+
+| Flag | Default | What it does |
+| --- | --- | --- |
+| `--force` | `false` | Restart an existing shared Caddy without asking. |
+
+Before changing anything, setup checks every web host for an active
+`meridian-caddy.service` or an existing `meridian-caddy.container`. If it finds
+either, it lists the other services registered on those hosts and asks once:
+
+```text
+[prod-01.example.com] The shared Caddy will be restarted. Every app behind it is briefly unreachable.
+[prod-01.example.com] Other registered services: my-app, my-wiki
+Restart the shared Caddy on prod-01.example.com? [y/N]
+```
+
+Services register on their first deploy, so the list can miss an app that has only
+been set up. Any answer other than `y` or `yes`, or a closed or piped stdin, exits `1`
+without changing anything. For unattended runs against an existing Caddy, pass
+`--force`.
+
+If a host cannot be checked, or a service manifest is unreadable or invalid, setup also exits `1`
+without changing anything. `--force` skips the check. Hosts without Caddy are set up
+without a question.
 
 Setup:
 
 - Starts `<service>.network` on service hosts and service-networked accessory hosts.
 - Installs the shared proxy network, Caddy Quadlet, socket unit and Caddyfile on web hosts.
 - Creates `proxy.data_dir` and a 503 route for services without an existing route.
-- Validates the Caddyfile, reloads user systemd and restarts Caddy.
+- Validates the Caddyfile, reloads user systemd and (re)starts Caddy.
 - Verifies Caddy 2.11.6+, its private admin API and HTTP reachability.
 
 Requires `flock`. Preserves existing routes and writes no per-service release state.

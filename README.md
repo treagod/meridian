@@ -56,7 +56,7 @@ Upgrading from `v0.1.0-alpha.1` requires a [breaking upgrade](docs/guide/proxy-s
 
 `init` sniffs out Marten, Lucky, Rails, Elixir, Go, and Node projects and seeds sensible defaults. Whatever it can't guess, it asks.
 
-`setup` gives a service without an existing route a persistent HTTP 503 maintenance route until its first deploy.
+`setup` gives a service without an existing route a persistent HTTP 503 maintenance route until its first deploy. On a host that already runs Caddy it restarts Caddy, so it lists the other registered services and asks first; pass `--force` in scripts.
 
 ## Commands
 
